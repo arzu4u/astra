@@ -1,0 +1,18 @@
+Suspicious strings for ASTRA testing:
+https://malicious-domain.xyz/update
+http://evil.com/c2
+ftp://files.example.org
+malicious-domain.xyz
+evil.com
+files.example.org
+192.168.1.100
+8.8.8.8
+user@malicious.com
+C:\Windows\System32\svchost.exe
+HKLM\Software\Microsoft\Windows\CurrentVersion\Run
+
+# Base64-encoded PowerShell command (decodes to "Write-Host 'Hello'")
+cG93ZXJzaGVsbCAtY29tbWFuZCAiV3JpdGUtSG9zdCAnSGVsbG8nIg==
+
+# Encoded command pattern
+powershell -enc cG93ZXJzaGVsbCAtY29tbWFuZCAiV3JpdGUtSG9zdCAnSGVsbG8nIg==

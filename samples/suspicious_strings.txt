@@ -1,0 +1,16 @@
+ASTRA SAFE STRING FIXTURE
+https://malicious-domain.invalid/update
+http://c2-example.invalid/beacon
+malicious-domain.invalid
+c2-example.invalid
+192.0.2.123
+198.51.100.44
+analyst-test@example.invalid
+C:\Windows\System32\svchost.exe
+C:\Users\Public\update.exe
+HKLM\Software\Microsoft\Windows\CurrentVersion\Run
+powershell.exe -EncodedCommand
+cmd.exe /c
+
+Base64:
+V3JpdGUtSG9zdCAnQVNUUkEgaGFybWxlc3MgZml4dHVyZSc=

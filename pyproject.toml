@@ -14,9 +14,16 @@ dependencies = [
   "click>=8.1",
   "pefile>=2023.2.7",
   "rich>=13.7",
+  "pypdf>=4.0.0",
 ]
 
 [project.optional-dependencies]
+ui = [
+  "streamlit",
+  "pandas",
+  "plotly",
+]
+
 dev = ["pytest>=7.4", "pytest-cov>=4.1", "ruff>=0.5", "mypy>=1.8", "black>=24.0"]
 
 [project.scripts]
@@ -36,9 +43,3 @@ line-length = 100
 [tool.ruff]
 line-length = 100
 
-dependencies = [
-  "click>=8.1",
-  "pefile>=2023.2.7",
-  "rich>=13.7",
-  "pypdf>=4.0.0",   # <-- add this
-]

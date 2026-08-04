@@ -71,7 +71,7 @@ if uploaded_file is not None:
     # Run analysis
     with st.spinner("Analyzing… (this may take a few seconds)"):
         try:
-            result = analyze_file(tmp_path)
+            result = analyze_file(tmp_path, display_name=original_filename)
         except Exception as e:
             st.error(f"Analysis failed: {e}")
             st.stop()
@@ -102,6 +102,9 @@ if uploaded_file is not None:
         color = "blue"
     cols[3].metric("Assessment", assessment, delta=None, delta_color="off")
     cols[4].metric("Analysis time", f"{result.analysis_duration_ms} ms")
+
+    if result.errors:
+        st.warning("  \n".join(f"⚠️ {e}" for e in result.errors))
 
     # ----- Tabs -----
     tab_overview, tab_evidence, tab_structure, tab_capabilities, tab_strings, tab_iocs, tab_metadata, tab_ai, tab_raw = st.tabs(
@@ -166,7 +169,7 @@ if uploaded_file is not None:
                 colors = {"CRITICAL": "red", "HIGH": "orange", "MEDIUM": "yellow", "LOW": "blue", "INFO": "green"}
                 return f"background-color: {colors.get(val, 'white')}; color: black;"
             st.dataframe(
-                df_ev.style.applymap(color_severity, subset=["Severity"]),
+                df_ev.style.map(color_severity, subset=["Severity"]),
                 use_container_width=True,
                 hide_index=True,
             )
@@ -176,11 +179,15 @@ if uploaded_file is not None:
 
     # ========== STRUCTURE TAB ==========
     with tab_structure:
+        struct_coverage = result.coverage.get("structure")
+        artifact_type = artifact.detected_type.value
+
         if result.structure and "sections" in result.structure:
             sections = result.structure["sections"]
             st.subheader("Sections")
-            # Entropy bar chart
+
             df_sections = pd.DataFrame(sections)
+
             if not df_sections.empty:
                 fig = px.bar(
                     df_sections,
@@ -190,14 +197,16 @@ if uploaded_file is not None:
                     color_continuous_scale="RdBu_r",
                     range_color=[0, 8],
                     title="Section Entropy",
-                    labels={"entropy": "Entropy (0–8)", "name": "Section"},
+                    labels={
+                        "entropy": "Entropy (0–8)",
+                        "name": "Section",
+                    },
                 )
                 st.plotly_chart(fig, use_container_width=True)
 
-            # Permissions table
             perm_df = pd.DataFrame([
                 {
-                    "Section": sec["name"],
+                    "Section": sec.get("name", ""),
                     "Readable": sec.get("readable", False),
                     "Writable": sec.get("writable", False),
                     "Executable": sec.get("executable", False),
@@ -206,22 +215,145 @@ if uploaded_file is not None:
                 }
                 for sec in sections
             ])
-            st.dataframe(perm_df, use_container_width=True, hide_index=True)
+
+            if not perm_df.empty:
+                st.dataframe(
+                    perm_df,
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+        elif artifact_type == "pdf" and result.structure:
+            st.subheader("PDF Structure")
+
+            for key, value in result.structure.items():
+                if value in (None, "", [], {}):
+                    continue
+
+                label = key.replace("_", " ").title()
+
+                if isinstance(value, (dict, list)):
+                    st.markdown(f"**{label}**")
+                    st.json(value)
+                else:
+                    st.text(f"{label}: {value}")
+
+        elif result.structure:
+            # Generic structure renderer for UNKNOWN, TEXT,
+            # SCRIPT and future artifact types.
+            st.subheader(f"{artifact_type.upper()} Structure")
+
+            for key, value in result.structure.items():
+                if value in (None, "", [], {}):
+                    continue
+
+                label = key.replace("_", " ").title()
+
+                if isinstance(value, (dict, list)):
+                    st.markdown(f"**{label}**")
+                    st.json(value)
+
+                elif key.endswith("_hex"):
+                    st.markdown(f"**{label}**")
+                    st.code(str(value), language="text")
+
+                else:
+                    st.text(f"{label}: {value}")
+
+            if (
+                struct_coverage
+                and struct_coverage.value == "partial"
+            ):
+                st.caption(
+                    "Partial structural coverage: ASTRA extracted "
+                    "generic structural information, but no dedicated "
+                    "deep parser is available for this artifact type."
+                )
+
+        elif (
+            artifact_type == "pdf"
+            and struct_coverage
+            and struct_coverage.value == "partial"
+        ):
+            st.warning(
+                "PDF object structure could not be fully parsed. "
+                "PDF-specific fallback evidence may rely on "
+                "lower-confidence raw byte-token scanning."
+            )
+
+        elif (
+            struct_coverage
+            and struct_coverage.value == "unsupported"
+        ):
+            st.info(
+                "Structural analysis is unsupported for this "
+                "artifact type."
+            )
+
+        elif (
+            struct_coverage
+            and struct_coverage.value == "failed"
+        ):
+            st.error("Structural analysis failed.")
+
         else:
-            st.info("No structural information available for this artifact.")
+            st.info(
+                "No structural information was extracted "
+                f"(coverage: "
+                f"{struct_coverage.value if struct_coverage else 'unknown'})."
+            )
 
     # ========== CAPABILITIES TAB ==========
     with tab_capabilities:
+        cap_coverage = result.coverage.get("capabilities")
+
         if result.capabilities:
             for cap in result.capabilities:
-                with st.expander(f"**{cap.name}** (Confidence: {cap.confidence.value.upper()})", expanded=True):
+                with st.expander(
+                    f"**{cap.name}** "
+                    f"(Confidence: {cap.confidence.value.upper()})",
+                    expanded=True,
+                ):
                     st.markdown(f"*{cap.description}*")
                     st.markdown("**Evidence:**")
+
                     for ev in cap.evidence:
                         st.code(ev, language="text")
-                    st.caption(" Capability ≠ observed runtime behavior")
+
+                    st.caption(
+                        "Capability ≠ observed runtime behavior"
+                    )
+
+        elif (
+            cap_coverage
+            and cap_coverage.value == "unsupported"
+        ):
+            st.info(
+                "Capability inference is unsupported for this "
+                "artifact type. This does not mean the artifact "
+                "has no capabilities."
+            )
+
+        elif (
+            cap_coverage
+            and cap_coverage.value == "failed"
+        ):
+            st.error("Capability analysis failed.")
+
+        elif (
+            cap_coverage
+            and cap_coverage.value == "partial"
+        ):
+            st.warning(
+                "Capability analysis was partial; no supported "
+                "capabilities were inferred from the available evidence."
+            )
+
         else:
-            st.info("No capabilities inferred.")
+            st.info(
+                "Capability analysis completed; no capabilities "
+                "were inferred."
+            )
 
     # ========== STRINGS TAB ==========
     with tab_strings:
@@ -256,26 +388,73 @@ if uploaded_file is not None:
 
     # ========== METADATA TAB ==========
     with tab_metadata:
-        if result.metadata:
-            meta = result.metadata
-            meta_items = []
-            if "compilation_timestamp_utc" in meta and meta["compilation_timestamp_utc"]:
-                meta_items.append(("Compilation timestamp", meta["compilation_timestamp_utc"]))
-            if "certificate_table_present" in meta:
-                meta_items.append(("Certificate table", "Present" if meta["certificate_table_present"] else "Not present"))
-            if "overlay_size" in meta and meta["overlay_size"] > 0:
-                meta_items.append(("Overlay data", f"{meta['overlay_size']} bytes at offset {meta.get('overlay_offset', 'unknown')}"))
-            if "checksum_matches" in meta:
-                meta_items.append(("Checksum", "Valid" if meta["checksum_matches"] else "Mismatch"))
-            if "pdb_path" in meta and meta["pdb_path"]:
-                meta_items.append(("PDB path", meta["pdb_path"]))
-            if meta_items:
-                for k, v in meta_items:
-                    st.text(f"{k}: {v}")
-            else:
-                st.caption("No additional metadata.")
+        meta_coverage = result.coverage.get("metadata")
+        meta = result.metadata or {}
+        artifact_type = artifact.detected_type.value
+
+        if meta:
+            st.subheader(f"{artifact_type.upper()} Metadata")
+
+            for key, value in meta.items():
+                if value in (None, "", [], {}):
+                    continue
+
+                label = key.replace("_", " ").title()
+
+                if isinstance(value, (dict, list)):
+                    st.markdown(f"**{label}**")
+                    st.json(value)
+                else:
+                    st.text(f"{label}: {value}")
+
+            if (
+                meta_coverage
+                and meta_coverage.value == "partial"
+            ):
+                if artifact_type == "pdf":
+                    st.caption(
+                        "PDF metadata coverage is partial because "
+                        "the complete PDF object structure could not "
+                        "be parsed."
+                    )
+                else:
+                    st.caption(
+                        "Metadata coverage is partial: ASTRA extracted "
+                        "available generic metadata, but no dedicated "
+                        "metadata parser is available for this type."
+                    )
+
+        elif (
+            artifact_type == "pdf"
+            and meta_coverage
+            and meta_coverage.value == "partial"
+        ):
+            st.warning(
+                "PDF metadata could not be fully parsed because "
+                "the underlying object structure was unreadable."
+            )
+
+        elif (
+            meta_coverage
+            and meta_coverage.value == "unsupported"
+        ):
+            st.info(
+                "Metadata extraction is unsupported for this "
+                "artifact type."
+            )
+
+        elif (
+            meta_coverage
+            and meta_coverage.value == "failed"
+        ):
+            st.error("Metadata extraction failed.")
+
         else:
-            st.info("No metadata available.")
+            st.info(
+                "No metadata was extracted "
+                f"(coverage: "
+                f"{meta_coverage.value if meta_coverage else 'unknown'})."
+            )
 
     # ========== AI TAB ==========
     with tab_ai:
@@ -283,7 +462,21 @@ if uploaded_file is not None:
         st.caption("Uses Ollama to interpret selected evidence from this analysis.")
         col_model, col_button = st.columns([3, 1])
         with col_model:
-            model = st.text_input("Model", value="llama3.2:3b", key="ai_model")
+            model = st.selectbox(
+                "Model",
+                options=[
+                    "phi3.5:latest",
+                    "llama3.2:3b",
+                    "deepseek-coder:6.7b",
+                    "qwen2.5:7b",
+                    "llama3.1:8b",
+                    "gemma2:9b",
+                    "codellama:7b",
+                ],
+                index=0,
+                key="ai_model",
+                help="Choose the local Ollama model used for interpretation.",
+            )
         with col_button:
             run_ai = st.button("Interpret with AI", type="primary")
 
@@ -298,10 +491,12 @@ if uploaded_file is not None:
 
     # ========== RAW TAB ==========
     with tab_raw:
-        if show_raw_json:
-            st.json(result.to_dict())
-        else:
-            st.info("Enable 'Show raw JSON' in the sidebar to view the full analysis result.")
+        st.subheader("Raw Analysis Result")
+        st.caption(
+            "Complete normalized ASTRA analysis result. "
+            "This is analysis output, not raw file contents."
+        )
+        st.json(result.to_dict())
 
 else:
     st.info(" Upload a file to begin analysis.")

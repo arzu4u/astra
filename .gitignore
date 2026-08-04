@@ -1,6 +1,5 @@
 # -----------------------------
 # Python
-# -----------------------------
 __pycache__/
 *.py[cod]
 *$py.class
@@ -9,128 +8,74 @@ __pycache__/
 *.so
 *.pyd
 *.dll
-
-# -----------------------------
 # Virtual Environments
-# -----------------------------
 .venv/
 venv/
 env/
 ENV/
-
-# -----------------------------
 # Build / Packaging
-# -----------------------------
 build/
 dist/
 *.egg-info/
 .eggs/
 pip-wheel-metadata/
-
-# -----------------------------
 # Testing
-# -----------------------------
 .pytest_cache/
 .coverage
 .coverage.*
 htmlcov/
 .cache/
-
-# -----------------------------
 # Type Checkers
-# -----------------------------
 .mypy_cache/
 .pyre/
 .pytype/
-
-# -----------------------------
 # Linters
-# -----------------------------
 .ruff_cache/
-
-# -----------------------------
 # Jupyter
-# -----------------------------
 .ipynb_checkpoints/
-
-# -----------------------------
 # IDEs
-# -----------------------------
 .vscode/
 .idea/
-
-# -----------------------------
 # OS Files
-# -----------------------------
 .DS_Store
 Thumbs.db
-
-# -----------------------------
 # Logs
-# -----------------------------
 *.log
-
-# -----------------------------
 # Local Databases
-# -----------------------------
 *.db
 *.sqlite
 *.sqlite3
-
-# -----------------------------
 # Environment Variables
-# -----------------------------
 .env
 .env.*
-
-# -----------------------------
 # Streamlit
-# -----------------------------
 .streamlit/secrets.toml
-
-# -----------------------------
 # Local AI Models / Downloads
-# -----------------------------
 models/
 downloads/
 artifacts/
-
-# -----------------------------
 # Temporary Files
-# -----------------------------
 tmp/
 temp/
 *.tmp
-
-# -----------------------------
 # Archives
-# -----------------------------
 *.zip
 *.tar
 *.gz
 *.7z
-
-# -----------------------------
 # Coverage
-# -----------------------------
-.coverage
 coverage.xml
-
-# -----------------------------
 # Editor Swap Files
-# -----------------------------
 *.swp
 *.swo
 *~
-
-# -----------------------------
 # Local Test Outputs
-# -----------------------------
 reports/
 output/
 results/
-
-# -----------------------------
 # Generated Documentation
-# -----------------------------
 site/
+# Generated Python packaging
+# Local virtual environments and caches
+# Local development artifacts
+*.bak*

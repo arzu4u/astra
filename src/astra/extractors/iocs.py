@@ -7,6 +7,8 @@ import re
 from typing import Dict, Iterable, List
 from urllib.parse import urlparse
 
+from astra.models.evidence import Confidence, Finding, Severity
+
 URL_RE = re.compile(r"https?://[^\s\"'<>]{4,}", re.I)
 IP_RE = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])")
 EMAIL_RE = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,63}\b", re.I)
@@ -77,3 +79,41 @@ def extract_iocs(strings: Dict[str, List[str]]) -> Dict[str, List[str]]:
         "ips": _unique(ips),
         "emails": _unique(EMAIL_RE.findall(text)),
     }
+
+
+IOC_TYPE_LABELS = {
+    "urls": "URL",
+    "domains": "domain",
+    "ips": "IP address",
+    "emails": "email address",
+}
+
+
+def iocs_to_findings(iocs: Dict[str, List[str]], limit_per_type: int = 10) -> List[Finding]:
+    """Promote extracted IOCs into first-class Findings.
+
+    Without this, a file whose only signal is "contains a reference to
+    this URL/domain/IP" produces zero findings and the overall
+    assessment reads as "no findings" even though the IOC table lists
+    hits. This is an observational, capped, non-scored surface: it does
+    not claim the referenced network indicator is malicious, only that
+    the artifact contains it. Correlating IOCs against reputation data
+    is a separate, explicitly-online concern outside this module.
+    """
+    findings: List[Finding] = []
+    for ioc_type, values in iocs.items():
+        label = IOC_TYPE_LABELS.get(ioc_type, ioc_type)
+        for value in values[:limit_per_type]:
+            findings.append(
+                Finding(
+                    id=f"ASTRA-IOC-{ioc_type}-{len(findings) + 1:03d}",
+                    category=f"ioc_{ioc_type}",
+                    severity=Severity.LOW,
+                    confidence=Confidence.HIGH,
+                    description=f"Artifact references a {label}: {value}",
+                    details={"value": value, "ioc_type": ioc_type},
+                    location="strings",
+                    evidence_kind="observed",
+                )
+            )
+    return findings

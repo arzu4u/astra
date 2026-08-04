@@ -92,7 +92,7 @@ python -m venv .venv
 Install dependencies:
 
 ```bash
-pip install -e ".[dev]"
+python -m pip install -e ".[ui,dev]"
 ```
 
 ---

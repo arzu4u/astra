@@ -5,7 +5,11 @@ import plotly.express as px
 import json
 import tempfile
 import os
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))      # works without "pip install -e ."
+
 from astra.core.pipeline import analyze_file
 from astra.ai.local_llm import interpret
 

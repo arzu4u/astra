@@ -5,6 +5,16 @@ import pypdf
 from astra.core.pdf_analyzer import PDFAnalyzer
 
 
+def _add_js(writer, code):
+    """What add_js did: pypdf 7 removed it. The script stands behind an indirect /Names reference."""
+    from pypdf.generic import ArrayObject, DictionaryObject, NameObject, TextStringObject
+
+    action = writer._add_object(DictionaryObject({
+        NameObject("/Type"): NameObject("/Action"), NameObject("/S"): NameObject("/JavaScript"), NameObject("/JS"): TextStringObject(code)}))
+    tree = DictionaryObject({NameObject("/Names"): ArrayObject([TextStringObject("script"), action])})
+    writer._root_object[NameObject("/Names")] = DictionaryObject({NameObject("/JavaScript"): tree})
+
+
 def test_well_formed_pdf_with_js_does_not_crash(tmp_path: Path):
     """Regression test: PdfReader used to be constructed inside a
     `with open(...) as f:` block that closed the file handle immediately.
@@ -17,7 +27,7 @@ def test_well_formed_pdf_with_js_does_not_crash(tmp_path: Path):
     sample = tmp_path / "js.pdf"
     writer = pypdf.PdfWriter()
     writer.add_blank_page(width=72, height=72)
-    writer.add_js("app.alert('hi');")
+    _add_js(writer, "app.alert('hi');")
     with sample.open("wb") as f:
         writer.write(f)
 
@@ -39,7 +49,7 @@ def test_capabilities_are_dataclass_instances(tmp_path: Path):
     sample = tmp_path / "js.pdf"
     writer = pypdf.PdfWriter()
     writer.add_blank_page(width=72, height=72)
-    writer.add_js("app.alert('hi');")
+    _add_js(writer, "app.alert('hi');")
     with sample.open("wb") as f:
         writer.write(f)
 

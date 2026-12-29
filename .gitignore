@@ -51,7 +51,7 @@ Thumbs.db
 # Streamlit
 .streamlit/secrets.toml
 # Local AI Models / Downloads
-models/
+/models/
 downloads/
 artifacts/
 # Temporary Files
